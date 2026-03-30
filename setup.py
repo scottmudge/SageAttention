@@ -24,10 +24,7 @@ from packaging.version import parse, Version
 from setuptools import setup, find_packages
 
 # Skip CUDA build in CI or when explicitly requested
-SKIP_CUDA_BUILD = (
-    os.getenv("SAGEATTN_SKIP_CUDA_BUILD", "0").upper() in {"1", "TRUE", "YES"}
-    or ("sdist" in sys.argv)
-)
+SKIP_CUDA_BUILD = False
 
 ext_modules = []
 cmdclass = {}
@@ -41,8 +38,8 @@ if not SKIP_CUDA_BUILD:
         # TODO: Detect MSVC rather than OS
         CXX_FLAGS = ["/O2", "/openmp", "/std:c++17", "/permissive-", "-DENABLE_BF16"]
     else:
-        CXX_FLAGS = ["-g", "-O3", "-fopenmp", "-lgomp", "-std=c++17", "-DENABLE_BF16"]
-    CXX_FLAGS += ["-DPy_LIMITED_API=0x03090000", "-DTORCH_STABLE_ONLY"]
+        CXX_FLAGS = ["-g", "-O3", "-fopenmp", "-lgomp", "-ltorch_python", "-ltorch_cuda", "-std=c++17", "-DENABLE_BF16"]
+    CXX_FLAGS += []
 
     NVCC_FLAGS_COMMON = [
         "-O3",
@@ -55,8 +52,8 @@ if not SKIP_CUDA_BUILD:
         "-diag-suppress=174",
         "-diag-suppress=177",
         "-diag-suppress=221",
-        "-DPy_LIMITED_API=0x03090000",
-        "-DTORCH_STABLE_ONLY",
+        "-ltorch_python",
+        "-ltorch_cuda",
     ]
     if os.name == "nt":
         # https://github.com/pytorch/pytorch/issues/148317
@@ -165,7 +162,10 @@ if not SKIP_CUDA_BUILD:
                     # Build binary for sm80 if sm86/87 is detected. No need to build binary for sm86/87
                     "nvcc": get_nvcc_flags(["8.0"]),
                 },
-                py_limited_api=True,
+                extra_link_args=[
+                    '-ltorch_python',
+                    '-ltorch_cuda'
+                ]
             )
         )
 
@@ -185,9 +185,12 @@ if not SKIP_CUDA_BUILD:
                 ],
                 extra_compile_args={
                     "cxx": CXX_FLAGS,
-                    "nvcc": get_nvcc_flags(["8.9", "10.0", "12.0", "12.1"]),
+                    "nvcc": get_nvcc_flags(["8.9"]),
                 },
-                py_limited_api=True,
+                extra_link_args=[
+                    '-ltorch_python',
+                    '-ltorch_cuda'
+                ],
             )
         )
 
@@ -204,7 +207,10 @@ if not SKIP_CUDA_BUILD:
                     "cxx": CXX_FLAGS,
                     "nvcc": get_nvcc_flags(["9.0"]),
                 },
-                py_limited_api=True,
+                extra_link_args=[
+                    '-ltorch_python',
+                    '-ltorch_cuda'
+                ],
             )
         )
 
@@ -217,9 +223,12 @@ if not SKIP_CUDA_BUILD:
             ],
             extra_compile_args={
                 "cxx": CXX_FLAGS,
-                "nvcc": get_nvcc_flags(["8.0", "8.9", "9.0", "10.0", "12.0", "12.1"]),
+                "nvcc": get_nvcc_flags(["8.9"]),
             },
-            py_limited_api=True,
+            extra_link_args=[
+                '-ltorch_python',
+                '-ltorch_cuda'
+            ],
         )
     )
 
@@ -277,5 +286,5 @@ setup(
     python_requires='>=3.9',
     ext_modules=ext_modules,
     cmdclass=cmdclass,
-    options={"bdist_wheel": {"py_limited_api": "cp39"}},
+    options={},
 )
